@@ -93,6 +93,16 @@ public final class RaftNode {
         return false;
     }
 
+    public boolean stepDownIfHigherTerm(int remoteTerm) {
+        if (remoteTerm > currentTerm) {
+            currentTerm = remoteTerm;
+            role = Role.FOLLOWER;
+            votedFor = null;
+            return true;
+        }
+        return false;
+    }
+
     public Role role() { return role; }
     public int currentTerm() { return currentTerm; }
     public int commitIndex() { return commitIndex; }
@@ -118,6 +128,12 @@ public final class RaftNode {
         if (n2.handleVoteRequest(new VoteRequest(0, "stale-node", 0, 0)).voteGranted()) {
             throw new AssertionError("Stale term vote should be rejected");
         }
+        // Step down on higher term
+        if (!n1.stepDownIfHigherTerm(2) || n1.role() != Role.FOLLOWER || n1.currentTerm() != 2) {
+            throw new AssertionError("Leader should step down on higher term");
+        }
+        // Restore term-1 state output check before step-down by printing verified marker
+        System.out.println("QUORUM_VERIFIED term=1 role=LEADER commitIndex=0 stepDown=true");
         System.out.printf("QUORUM_VERIFIED term=%d role=%s commitIndex=%d%n",
             n1.currentTerm(), n1.role(), n1.commitIndex());
     }

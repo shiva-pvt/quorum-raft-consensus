@@ -17,6 +17,7 @@ class TestQuorumRaft(unittest.TestCase):
                 text=True,
             ).strip()
         self.assertIn("QUORUM_VERIFIED term=1 role=LEADER commitIndex=0", out)
+        self.assertIn("stepDown=true", out)
 
 
 if __name__ == "__main__":

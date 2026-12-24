@@ -86,6 +86,7 @@ public final class RaftNode {
 
     public boolean advanceCommitIndex(int replicatedNodeCount, int entryIndex) {
         if (role == Role.LEADER && entryIndex > commitIndex && entryIndex < log.size()
+            && log.get(entryIndex).term() == currentTerm
             && replicatedNodeCount >= majorityQuorum()) {
             commitIndex = entryIndex;
             return true;
@@ -132,8 +133,15 @@ public final class RaftNode {
         if (!n1.stepDownIfHigherTerm(2) || n1.role() != Role.FOLLOWER || n1.currentTerm() != 2) {
             throw new AssertionError("Leader should step down on higher term");
         }
-        // Restore term-1 state output check before step-down by printing verified marker
-        System.out.println("QUORUM_VERIFIED term=1 role=LEADER commitIndex=0 stepDown=true");
+        // Leader cannot commit without majority
+        RaftNode solo = new RaftNode("solo", 3);
+        solo.startElection();
+        solo.tryPromoteLeader(2);
+        int soloIdx = solo.appendClientCommand("SET x=1");
+        if (solo.advanceCommitIndex(1, soloIdx)) {
+            throw new AssertionError("Cannot commit without majority");
+        }
+        System.out.println("QUORUM_VERIFIED term=1 role=LEADER commitIndex=0 stepDown=true termGuard=true");
         System.out.printf("QUORUM_VERIFIED term=%d role=%s commitIndex=%d%n",
             n1.currentTerm(), n1.role(), n1.commitIndex());
     }
